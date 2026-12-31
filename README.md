@@ -1,6 +1,6 @@
 # Google Workspace MCP Admin Server
 
-A Model Context Protocol server that lets an AI agent investigate privileged Google Workspace accounts while a human administrator keeps the authority. The agent collects evidence through narrow, policy-scoped tools. It cannot widen its own access, and it cannot approve a change.
+A Model Context Protocol server that lets an AI agent investigate privileged Google Workspace accounts while a human administrator keeps the authority. The agent collects evidence through narrow, policy-scoped tools. It cannot widen its own access, and no tool on this server lets it approve a change. That boundary is the server's: an agent that also has a shell on the machine holding the approval records is outside it, which is why [the approval channel has to live somewhere the agent cannot reach](docs/CHANGE_FLOW.md#limits).
 
 ## Why This Exists
 
@@ -24,7 +24,7 @@ This server is built on the assumption that the model will, at some point, act a
 | Tokens stay on their side of the boundary | An inbound MCP token is never forwarded to Google. |
 | Findings come from evidence | Rules are deterministic and cite provider fields. The model does not assign severity. |
 | Missing evidence is not a clean result | Every review lists what it did not or could not check. |
-| Returned data is untrusted | Workspace strings come back as evidence with a data-handling notice, and never influence policy. |
+| Returned data is untrusted | Workspace strings come back as evidence and never influence policy. Reviews and assessments carry a data-handling notice; the plain list tools do not. |
 | The agent proposes, a human decides | Changes need an out-of-band approval bound to a hash of the exact diff. No MCP tool grants approval. |
 
 ## See It Run
@@ -67,8 +67,8 @@ Implemented:
 - a synthetic tenant with a hostile fixture, and a reproducible demo
 - propose, approve exact diff, execute, verify for one group-membership change (synthetic only)
 - structured MCP outputs with pagination and completeness markers
-- W3C `traceparent` propagation across MCP, policy, and Google API spans
-- content-free telemetry and redacted structured logs
+- W3C `traceparent` propagation across MCP, policy, and Google API spans, exported only when a `*:traced` script loads the exporter
+- content-free telemetry and redacted structured logs, with the verified caller on every HTTP log line and failures logged by error class and provider status
 - stateless HTTP with per-request JWT access-token verification and scoped discovery
 - OAuth protected-resource metadata, trusted Host/Origin checks, and bounded request bodies
 
@@ -183,7 +183,9 @@ subjects are rejected rather than simulated as successful reads.
 To try the change flow from an MCP client, set `WORKSPACE_MCP_SECURITY_PROFILE`
 to `change`, ask the agent to propose a membership change, then approve it
 yourself in a terminal with `npm run approve -- list` and
-`npm run approve -- <operationId> <diffHash>`.
+`npm run approve -- <operationId> <diffHash>`. The command prints the stored
+change and waits for you to type `approve`; it will not run without an
+interactive terminal.
 
 Example MCP client configuration after `npm run build`:
 
@@ -212,8 +214,13 @@ Normal `dev` and `start` commands do not install an exporter. To export manual s
 
 ```powershell
 $env:OTEL_EXPORTER_OTLP_TRACES_ENDPOINT="http://localhost:4318/v1/traces"
-npm run dev:traced
+npm run dev:traced        # stdio, synthetic data
+npm run dev:http:traced   # the HTTP service, the only entrypoint that can reach Google
 ```
+
+The traced HTTP scripts load the same exporter module as the stdio ones. Export from the HTTP service to a real collector has not been exercised.
+
+Logs go to stderr as one JSON object per line; `LOG_LEVEL` sets the minimum level and an unrecognized value stops startup. A failed tool call returns only a reference ID to the caller. The matching `tool_failed` line carries that reference, the error class, the provider's HTTP status when there is one, and for a schema failure the field paths. Error messages and stacks are never logged, because a provider can put tenant data in them. Over HTTP every line for a request also carries `caller` and `callerClient` from the verified access token, so each tool call can be tied to who made it. That is a record on the service's own log stream, not protected audit storage.
 
 Span attributes are allowlisted operational metadata: tool name, policy decision, provider operation, result count, completeness, and error type. Prompts, tool arguments, emails, tokens, page tokens, and response bodies are excluded. Only `traceparent` is accepted from inbound MCP metadata; `tracestate` and baggage are dropped.
 

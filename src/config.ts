@@ -16,8 +16,7 @@ const ConfigSchema = z.object({
   serviceAccountPrivateKey: z.string().min(1),
   securityProfile: SecurityProfileSchema.default("risk"),
   allowedTools: z.array(ToolNameSchema).optional(),
-  grantedScopes: z.array(ToolScopeSchema).optional(),
-  logLevel: z.enum(["debug", "info", "warn", "error"]).default("info")
+  grantedScopes: z.array(ToolScopeSchema).optional()
 });
 
 export type AppConfig = z.infer<typeof ConfigSchema>;
@@ -28,6 +27,13 @@ export function loadPolicyConfig(env: NodeJS.ProcessEnv = process.env) {
     allowedTools: parseToolNames(env.WORKSPACE_MCP_ALLOWED_TOOLS),
     grantedScopes: parseToolScopes(env.WORKSPACE_MCP_GRANTED_SCOPES)
   };
+}
+
+const LogLevelSchema = z.enum(["debug", "info", "warn", "error"]);
+
+/** An unrecognized LOG_LEVEL stops startup; it is not silently replaced. */
+export function loadLogLevel(env: NodeJS.ProcessEnv = process.env) {
+  return LogLevelSchema.parse(env.LOG_LEVEL ?? "info");
 }
 
 export const SYNTHETIC_PRINCIPAL = "synthetic-operator";
@@ -54,8 +60,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     serviceAccountPrivateKey: normalizePrivateKey(env.GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY),
     securityProfile: env.WORKSPACE_MCP_SECURITY_PROFILE ?? "risk",
     allowedTools: parseToolNames(env.WORKSPACE_MCP_ALLOWED_TOOLS),
-    grantedScopes: parseToolScopes(env.WORKSPACE_MCP_GRANTED_SCOPES),
-    logLevel: env.LOG_LEVEL ?? "info"
+    grantedScopes: parseToolScopes(env.WORKSPACE_MCP_GRANTED_SCOPES)
   });
 }
 

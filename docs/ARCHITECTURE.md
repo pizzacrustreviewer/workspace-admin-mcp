@@ -41,9 +41,9 @@ No sampled result is described as a domain-wide total.
 
 ## Privileged-User Review
 
-The default `risk` profile exposes one composed investigation tool. It retrieves an exact user, that user's group memberships, and a bounded Admin audit window. The only current security finding is a reproducible conflict: a suspended or archived account that remains directly or delegated-admin privileged.
+The default `risk` profile exposes one composed investigation tool. It retrieves an exact user, that user's group memberships, and a bounded Admin audit window. Findings come from four fixed rules over provider fields: administrator rights on a suspended or archived account, an administrator without 2-Step Verification, 2-Step Verification not enforced for an administrator, and a dormant or never-used administrator. Every review also lists the evidence it could not collect.
 
-The server does not infer risk from group names, raw administrator counts, or broad event-name regular expressions.
+The server does not infer risk from group names or broad event-name regular expressions. The single-user review does not count administrators. The tenant assessment does, with two rules against stated thresholds (one super administrator, or more than four); see [Tenant Assessment](TENANT_ASSESSMENT.md).
 
 ## Trace Context
 

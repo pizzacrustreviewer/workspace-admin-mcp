@@ -88,7 +88,12 @@ Google scopes and administrator privileges independently of MCP policy.
 Request-body size and header/upload timeouts are enforced, but provider execution
 deadlines, bounded retries, concurrency quotas, protected principal audit storage,
 egress restrictions, and full incident procedures remain open. The verified caller
-is used for admission, not persisted as an audit record. Traces are not audit logs.
+(`caller`, `callerClient`) is written on every log line for its request, including
+each `tool_called` and `tool_failed` line, so a tool call can be attributed. Target
+users are not: emails are redacted from logs. This is the service's own stderr
+stream, so it is only as durable and tamper-resistant as wherever you ship it.
+It is not protected audit storage. Traces are not audit logs. Google's own audit
+log records these reads under the one delegated administrator, not the caller.
 Configure the proxy to avoid recording Authorization headers or sensitive bodies.
 
 Synthetic signed-token and actual loopback HTTP tests verify application behavior.

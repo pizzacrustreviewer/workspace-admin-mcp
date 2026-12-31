@@ -57,6 +57,6 @@ history does not establish that no other administrator changed the subject.
 ## Tool Failures
 
 Provider and output-validation failures return an MCP tool error containing
-`WORKSPACE_TOOL_FAILED` and a generated reference ID. A content-free `tool_failed`
+`WORKSPACE_TOOL_FAILED` and a generated reference ID. A message-free `tool_failed`
 log records that same ID. Original exception messages and causes are not returned.
 Invalid input and unknown-tool errors are handled by the SDK before invocation.
