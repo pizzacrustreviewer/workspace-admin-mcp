@@ -15,12 +15,17 @@ export interface WorkspaceUser {
   isDelegatedAdmin: boolean;
   lastLoginTime?: string;
   orgUnitPath?: string;
+  /** Undefined means the provider did not report it. Unknown is never treated as safe. */
+  isEnrolledIn2Sv?: boolean;
+  isEnforcedIn2Sv?: boolean;
 }
 
 export interface WorkspaceGroup {
   id: string;
   email: string;
   name?: string;
+  /** Free text that group owners can edit. Untrusted input to the calling model. */
+  description?: string;
   directMembersCount?: string;
   adminCreated?: boolean;
 }
@@ -103,4 +108,14 @@ export interface WorkspaceAdminClient {
   listGroups(options: ListGroupsOptions): Promise<ResultPage<WorkspaceGroup>>;
   listGroupMembers(options: ListGroupMembersOptions): Promise<ResultPage<WorkspaceGroupMember>>;
   listActivities(options: ListActivitiesOptions): Promise<ResultPage<WorkspaceActivity>>;
+}
+
+/**
+ * Write surface used only by the approval-gated change flow. The Google client
+ * deliberately does not implement it.
+ */
+export interface GroupMembershipChangeProvider {
+  hasGroupMember(groupKey: string, userKey: string): Promise<boolean>;
+  addGroupMember(groupKey: string, userKey: string): Promise<void>;
+  removeGroupMember(groupKey: string, userKey: string): Promise<void>;
 }

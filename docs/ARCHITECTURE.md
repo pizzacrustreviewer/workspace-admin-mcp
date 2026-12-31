@@ -2,8 +2,8 @@
 
 ## System Boundary
 
-The server exposes a synthetic read-only stdio demo and an experimental authenticated
-HTTP service. The service can retrieve Google Workspace data through a separate
+The server exposes a synthetic stdio demo, including an approval-gated change
+flow against synthetic data, and an experimental read-only authenticated HTTP service. The service can retrieve Google Workspace data through a separate
 credential; handlers normalize provider responses into structured MCP results.
 
 ```text

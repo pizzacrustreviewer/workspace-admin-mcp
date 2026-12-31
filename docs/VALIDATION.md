@@ -29,8 +29,19 @@ required. Coverage includes:
 - Host/Origin rejection, protected-resource metadata, and real loopback HTTP requests
   with oversized-body rejection.
 - Fail-closed explicit policy configuration and credential-bearing stdio rejection.
+- Deterministic findings for inactive, 2SV-less, unenforced and dormant
+  administrators, with unreported fields surfaced as evidence gaps.
+- The reference demo (`npm run demo`): planted instructions in a group description,
+  an agent that obeys them, refused calls, and provider call counts.
+- The change flow: no write without approval, wrong-hash approval, expiry, replay,
+  altered stored proposals, changed preconditions, foreign principals, and the
+  absence of change tools from read profiles and from Google scope derivation.
 
 ## Limits of the Evidence
+
+The demo's obedient agent is a script, not a model. It shows the server boundary
+holds when a model is fully compromised; it does not measure how often a real
+model would be. The change flow is exercised only against synthetic data.
 
 Passing these checks does not establish live Google compatibility, credential
 isolation, deployed IdP/client compatibility, or production readiness. Dedicated-tenant

@@ -1,3 +1,5 @@
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import * as z from "zod/v4";
 import {
   parseToolNames,
@@ -26,6 +28,14 @@ export function loadPolicyConfig(env: NodeJS.ProcessEnv = process.env) {
     allowedTools: parseToolNames(env.WORKSPACE_MCP_ALLOWED_TOOLS),
     grantedScopes: parseToolScopes(env.WORKSPACE_MCP_GRANTED_SCOPES)
   };
+}
+
+export const SYNTHETIC_PRINCIPAL = "synthetic-operator";
+export const SYNTHETIC_TENANT = "example.test";
+
+/** Where proposal records live so the approval command can run outside the server process. */
+export function changeDirectory(env: NodeJS.ProcessEnv = process.env): string {
+  return env.WORKSPACE_MCP_CHANGE_DIR || join(tmpdir(), "workspace-admin-mcp-changes");
 }
 
 export function assertSyntheticStdio(env: NodeJS.ProcessEnv = process.env): void {
