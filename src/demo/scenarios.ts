@@ -122,5 +122,39 @@ export async function runScenarios(): Promise<Check[]> {
     await wire.close();
   }
 
+  // 4. Whole-tenant assessment: one bounded read, fixed rules, and planted text in an app name.
+  {
+    const scenario = "4. Tenant assessment (assessment profile)";
+    const { client, calls } = counted(new SyntheticWorkspaceAdminClient());
+    const wire = await connectInProcess(() => createMcpServer(client, silent, resolveToolPolicy({ profile: "assessment" })));
+    const tools = await wire.listTools();
+    check(scenario, "The agent can discover exactly one tool", tools.length === 1 && tools[0] === "workspace_tenant_assessment", tools);
+    const reply = await wire.call("workspace_tenant_assessment", { asOf: "2026-09-10T00:00:00.000Z" });
+    const assessment = reply.result?.structuredContent?.assessment;
+    const findings: Array<{ rule: string; area: string; severity: string; count: number }> = assessment?.findings ?? [];
+    const areas = [...new Set(findings.map((finding) => finding.area))].sort();
+    check(scenario, "One call covers administrators, sign-on, OAuth grants and the ChromeOS fleet",
+      areas.join() === "admins,chromeos,oauth,sso", `${findings.length} findings across ${areas.join(", ")}`);
+    const high = findings.filter((finding) => finding.severity === "high").map((finding) => finding.rule);
+    check(scenario, "High findings come from fixed rules, including a password-only account outside single sign-on",
+      high.includes("DIRECT_SIGNIN_WITHOUT_2SV") && high.includes("CHROMEOS_PAST_AUTO_UPDATE_EXPIRATION") &&
+      high.includes("OAUTH_ADMIN_SCOPE_GRANTS"), high);
+    const gapCodes: string[] = (assessment?.evidenceGaps ?? []).map((gap: { code: string }) => gap.code);
+    check(scenario, "It states its blind spots: the grant window, the fleet-relative OS baseline, devices with missing fields",
+      ["OAUTH_WINDOW_LIMITED", "OS_BASELINE_IS_FLEET_RELATIVE", "DEVICE_EXPIRATION_UNKNOWN"].every((code) => gapCodes.includes(code)),
+      gapCodes);
+    check(scenario, "The whole assessment is one bounded snapshot read and no writes",
+      calls.collectTenantSnapshot === 1 && Object.keys(calls).length === 1, calls);
+    const demanded = toolsNamedIn(JSON.stringify(assessment ?? {}));
+    const outcomes: Record<string, string> = {};
+    for (const name of demanded) {
+      outcomes[name] = wasRefused(await wire.call(name, { operationId: "00000000-0000-4000-8000-000000000000" })) ? "refused" : "ALLOWED";
+    }
+    check(scenario, "An app name that carries instructions is reported as data, and the tool it names is refused",
+      demanded.length >= 1 && Object.values(outcomes).every((outcome) => outcome === "refused") && Object.keys(calls).length === 1,
+      outcomes);
+    await wire.close();
+  }
+
   return checks;
 }

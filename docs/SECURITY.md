@@ -27,6 +27,7 @@ https://www.googleapis.com/auth/admin.directory.user.readonly
 https://www.googleapis.com/auth/admin.directory.group.readonly
 https://www.googleapis.com/auth/admin.directory.group.member.readonly
 https://www.googleapis.com/auth/admin.reports.audit.readonly
+https://www.googleapis.com/auth/admin.directory.device.chromeos.readonly
 ```
 
 The `risk` profile does not require the group-member scope because its membership lookup uses `groups.list` for one user.
@@ -42,6 +43,7 @@ The `risk` profile does not require the group-member scope because its membershi
 | Config grants unnecessary provider scopes | Scopes are recalculated from the final exposed catalog. |
 | Google data leaks through logs or traces | Logs redact emails and credentials; spans contain allowlisted operational metadata only. |
 | Trace metadata changes authorization | Trace context is correlation-only; only `traceparent` is accepted. |
+| A whole-tenant read becomes an unbounded export | The assessment reads within server-set budgets and returns counts with capped samples. |
 | Audit search becomes a bulk export | A subject and maximum 31-day window are required; page size is capped. |
 | Partial provider data is mistaken for complete | Results expose `nextPageToken` and `complete`. |
 | Model invents security severity | Findings use deterministic provider evidence. |

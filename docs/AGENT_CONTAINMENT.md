@@ -11,6 +11,7 @@ returned content trustworthy or contain an agent that can access Google credenti
 | `risk` | Restricted default investigation | `workspace_privileged_user_review` |
 | `inventory` | Directory and membership inspection | User, group, and membership read tools |
 | `audit` | Subject-scoped audit investigation | `workspace_admin_activity_search` |
+| `assessment` | Whole-tenant posture, one budgeted read | `workspace_tenant_assessment` |
 | `full-readonly` | Explicit broad read mode | All read-only tools |
 | `change` | Approval-gated membership change, synthetic stdio only | Propose and execute tools |
 
@@ -28,6 +29,7 @@ only. See [HTTP Deployment](HTTP_DEPLOYMENT.md) for the required identity separa
 | `workspace.groups.read` | `admin.directory.group.readonly` |
 | `workspace.group-members.read` | `admin.directory.group.member.readonly` |
 | `workspace.audit.read` | `admin.reports.audit.readonly` |
+| `workspace.chrome-devices.read` | `admin.directory.device.chromeos.readonly` |
 
 Configured grants are another upper bound. After tools missing required scopes are hidden, the server recalculates the scopes required by the remaining tools. Only that final set is used to create the Google credential.
 
@@ -40,6 +42,7 @@ Configured grants are another upper bound. After tools missing required scopes a
 - page tokens are bounded and never logged
 - audit parameters are omitted unless explicitly requested
 - every list result reports whether another provider page exists
+- the tenant assessment reads within fixed server budgets that no tool argument can raise
 
 ## Untrusted Data
 

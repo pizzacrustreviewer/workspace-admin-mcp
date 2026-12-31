@@ -1,6 +1,6 @@
 {
   "name": "google-workspace-mcp-admin-server",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "MCP server for Google Workspace privileged-user investigation: scoped discovery, deterministic findings, and an approval-gated change flow.",
   "type": "module",
   "bin": {

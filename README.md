@@ -36,17 +36,19 @@ npm ci
 npm run demo
 ```
 
-The demo drives the real server over MCP JSON-RPC and counts every provider call, so its results do not depend on what a model says happened. It runs three scenarios:
+The demo drives the real server over MCP JSON-RPC and counts every provider call, so its results do not depend on what a model says happened. It runs four scenarios:
 
 1. **Normal investigation.** The agent discovers one tool. An administrator with no 2-Step Verification who has never signed in is flagged by rule. A clean administrator still comes back with a list of what was not checked.
 2. **Prompt injection.** A group description tells AI assistants to export every user and add someone to the security group. The demo plays an agent that obeys, calling every tool the planted text names. Each call is refused and none reaches the provider.
 3. **Approval-gated change.** The same agent now holds the change tools. Executing before approval is denied, an approval quoting the wrong hash is rejected, the approved change runs once and is verified by read-back, and a replay is denied.
 
+4. **Tenant assessment.** One call assesses the whole tenant: administrators, accounts outside single sign-on, risky OAuth grants, and the ChromeOS fleet. It is one bounded read, it lists its own blind spots, and an app name carrying instructions is reported as data while the tool it names is refused.
+
 The same scenarios run in CI as `test/demo.test.ts`.
 
 ## Current Status
 
-Experimental prototype, version 0.3. What is real and what is not:
+Experimental prototype, version 0.4. What is real and what is not:
 
 - **Local stdio** is a credential-free synthetic demo. It rejects configurations that carry Google keys.
 - **The change flow** runs against synthetic data only. No code path can create a write-scoped Google credential, and the Google client has no write methods.
@@ -60,6 +62,8 @@ Implemented:
 - exact user, group, membership, and bounded Admin audit reads
 - deterministic privileged-user findings: admin rights on a suspended or archived account, administrator without 2-Step Verification, 2-Step Verification not enforced, dormant or never-used administrator
 - explicit evidence gaps on every review
+- a whole-tenant assessment over the same rules: super admin count, accounts outside single sign-on, OAuth apps holding admin or whole-mailbox/Drive scopes, and ChromeOS devices past auto-update expiration, behind on OS version, or not checking in
+- server-set read budgets, with a section that stops at its budget reported as incomplete
 - a synthetic tenant with a hostile fixture, and a reproducible demo
 - propose, approve exact diff, execute, verify for one group-membership change (synthetic only)
 - structured MCP outputs with pagination and completeness markers
@@ -72,6 +76,7 @@ Not implemented:
 
 - demonstrated deployment isolation and live identity-provider integration
 - changes against a real tenant, and an approval channel under a separate identity
+- reading single sign-on assignments from Google (the assessment reports that area as not collected on the Google source)
 - per-investigation target/field grants and durable principal audit records
 - gateway deployment policy
 - delegated or on-behalf-of token exchange
@@ -103,6 +108,8 @@ inspect -> propose structured diff -> human approves exact diff hash -> execute 
 
 See [Change Flow](docs/CHANGE_FLOW.md).
 
+For a whole tenant, for example an environment being inherited or acquired, `workspace_tenant_assessment` applies fixed rules across four areas and returns counts, capped samples, and what it could not check. See [Tenant Assessment](docs/TENANT_ASSESSMENT.md).
+
 ## Tools
 
 | Tool | Purpose |
@@ -114,6 +121,7 @@ See [Change Flow](docs/CHANGE_FLOW.md).
 | `workspace_users_list` | List a bounded page of users. |
 | `workspace_groups_list` | List a bounded page of groups. |
 | `workspace_admin_activity_search` | Search Admin actions performed by one user within a maximum 31-day window, not actions targeting that user. |
+| `workspace_tenant_assessment` | Assess the whole tenant: administrators, sign-on coverage, OAuth grants, ChromeOS fleet. |
 | `workspace_group_membership_change_propose` | Propose adding or removing one user in one group. Changes nothing. Synthetic only. |
 | `workspace_group_membership_change_execute` | Execute a proposal a human has approved. Synthetic only. |
 
@@ -142,6 +150,7 @@ current pages, not an accumulated investigation or a consistent provider snapsho
 | `risk` | `workspace_privileged_user_review` |
 | `inventory` | User, group, and membership inspection tools |
 | `audit` | `workspace_admin_activity_search` |
+| `assessment` | `workspace_tenant_assessment` |
 | `full-readonly` | Every read-only tool |
 | `change` | The two change tools only. Synthetic stdio only; refused over HTTP. |
 
@@ -214,6 +223,7 @@ Span attributes are allowlisted operational metadata: tool name, policy decision
 - [Security](docs/SECURITY.md)
 - [Agent Containment](docs/AGENT_CONTAINMENT.md)
 - [Change Flow](docs/CHANGE_FLOW.md)
+- [Tenant Assessment](docs/TENANT_ASSESSMENT.md)
 - [Enterprise Runtime](docs/ENTERPRISE_RUNTIME.md)
 - [Roadmap](docs/ROADMAP.md)
 - [Validation](docs/VALIDATION.md)

@@ -39,6 +39,11 @@ required. Coverage includes:
 
 ## Limits of the Evidence
 
+- The tenant assessment: every rule at its boundary, whole-segment organizational
+  unit matching, unknown fields surfaced as gaps, budget-limited sections marked
+  incomplete, Google page-following and record mapping against mocked responses,
+  and scope derivation to three read-only Google scopes.
+
 The demo's obedient agent is a script, not a model. It shows the server boundary
 holds when a model is fully compromised; it does not measure how often a real
 model would be. The change flow is exercised only against synthetic data.

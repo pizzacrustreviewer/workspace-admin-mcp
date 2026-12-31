@@ -1,6 +1,7 @@
 import { McpServer } from "@modelcontextprotocol/server";
 import * as z from "zod/v4";
 import type { ChangeController } from "./changes/changeController.js";
+import { isTenantSnapshotSource, registerAssessmentTool } from "./assessmentTools.js";
 import { registerChangeTools } from "./changeTools.js";
 import { Logger } from "./logger.js";
 import { ToolPolicy } from "./security/toolPolicy.js";
@@ -176,7 +177,7 @@ export function createMcpServer(
 ): McpServer {
   const server = new McpServer({
     name: "google-workspace-admin",
-    version: "0.3.0"
+    version: "0.4.0"
   });
 
   if (toolCanBeRegistered(policy, logger, "workspace_users_list")) {
@@ -378,6 +379,9 @@ export function createMcpServer(
         })
     );
   }
+
+  // The assessment needs a data source that can collect a whole-tenant snapshot.
+  if (isTenantSnapshotSource(client)) registerAssessmentTool(server, client, logger, policy);
 
   // Change tools exist only when the entrypoint supplies a controller. HTTP never does.
   if (changes) registerChangeTools(server, changes, logger, policy);

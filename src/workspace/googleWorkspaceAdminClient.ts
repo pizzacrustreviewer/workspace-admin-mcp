@@ -7,10 +7,16 @@ import {
   ListGroupMembersOptions,
   ListGroupsOptions,
   ListUsersOptions,
+  OAuthGrantEvent,
   ResultPage,
+  SnapshotBudget,
+  SnapshotSection,
+  TenantSnapshot,
+  TenantSnapshotSource,
   WorkspaceActivity,
   WorkspaceActivityParameter,
   WorkspaceAdminClient,
+  WorkspaceChromeDevice,
   WorkspaceGroup,
   WorkspaceGroupMember,
   WorkspaceUser
@@ -23,13 +29,14 @@ export interface GoogleWorkspaceApis {
     users: Pick<admin_directory_v1.Resource$Users, "get" | "list">;
     groups: Pick<admin_directory_v1.Resource$Groups, "list">;
     members: Pick<admin_directory_v1.Resource$Members, "list">;
+    chromeosdevices: Pick<admin_directory_v1.Resource$Chromeosdevices, "list">;
   };
   reports: {
     activities: Pick<admin_reports_v1.Resource$Activities, "list">;
   };
 }
 
-export class GoogleWorkspaceAdminClient implements WorkspaceAdminClient {
+export class GoogleWorkspaceAdminClient implements WorkspaceAdminClient, TenantSnapshotSource {
   private readonly apis: GoogleWorkspaceApis;
 
   constructor(
@@ -52,7 +59,8 @@ export class GoogleWorkspaceAdminClient implements WorkspaceAdminClient {
       directory: {
         users: directory.users,
         groups: directory.groups,
-        members: directory.members
+        members: directory.members,
+        chromeosdevices: directory.chromeosdevices
       },
       reports: { activities: reports.activities }
     };
@@ -137,6 +145,116 @@ export class GoogleWorkspaceAdminClient implements WorkspaceAdminClient {
       return page;
     });
   }
+
+  /**
+   * Reads for the tenant assessment. Users, ChromeOS devices and token audit
+   * events are collected up to the budget. Single sign-on assignments are not
+   * collected from Google in this version, and the snapshot says so.
+   */
+  async collectTenantSnapshot(budget: SnapshotBudget): Promise<TenantSnapshot> {
+    const windowEnd = budget.asOf;
+    const windowStart = new Date(Date.parse(budget.asOf) - budget.grantWindowDays * 24 * 60 * 60 * 1000).toISOString();
+    const [users, chromeDevices, oauthGrants] = await Promise.all([
+      withGoogleSpan("directory.users.list", async (span) => {
+        const section = await collectPages(budget.maxUsers, async (pageToken) => {
+          const response = await this.apis.directory.users.list({
+            customer: this.customerId, maxResults: 500, orderBy: "email", projection: "basic", pageToken
+          });
+          return { items: (response.data.users ?? []).map(toWorkspaceUser), nextPageToken: response.data.nextPageToken };
+        });
+        recordSection(span, section);
+        return section;
+      }),
+      withGoogleSpan("directory.chromeosdevices.list", async (span) => {
+        const section = await collectPages(budget.maxDevices, async (pageToken) => {
+          const response = await this.apis.directory.chromeosdevices.list({
+            customerId: this.customerId, maxResults: 200, projection: "BASIC", pageToken
+          });
+          return {
+            items: (response.data.chromeosdevices ?? []).map(toWorkspaceChromeDevice),
+            nextPageToken: response.data.nextPageToken
+          };
+        });
+        recordSection(span, section);
+        return section;
+      }),
+      withGoogleSpan("reports.activities.list", async (span) => {
+        const section = await collectPages(budget.maxGrantEvents, async (pageToken) => {
+          const response = await this.apis.reports.activities.list({
+            userKey: "all", applicationName: "token", eventName: "authorize",
+            startTime: windowStart, endTime: windowEnd, maxResults: 1000, pageToken
+          });
+          return { items: (response.data.items ?? []).flatMap(toOAuthGrantEvents), nextPageToken: response.data.nextPageToken };
+        });
+        recordSection(span, section);
+        return section;
+      })
+    ]);
+    return {
+      collectedAt: new Date().toISOString(),
+      users,
+      chromeDevices,
+      oauthGrants: { ...oauthGrants, windowStart, windowEnd },
+      sso: { status: "not_collected", reason: "single sign-on assignments are not read from Google in this version" }
+    };
+  }
+}
+
+function recordSection(
+  span: { setAttribute(name: string, value: string | number | boolean): unknown },
+  section: SnapshotSection<unknown>
+): void {
+  if (section.status !== "collected") return;
+  span.setAttribute("workspace.result.count", section.items.length);
+  span.setAttribute("workspace.result.complete", section.complete);
+}
+
+/** Follow provider pages until the end or until the server's budget is spent. */
+async function collectPages<T>(
+  max: number,
+  fetchPage: (pageToken: string | undefined) => Promise<{ items: T[]; nextPageToken?: string | null }>
+): Promise<SnapshotSection<T>> {
+  const items: T[] = [];
+  let pageToken: string | undefined;
+  do {
+    const page = await fetchPage(pageToken);
+    items.push(...page.items);
+    pageToken = page.nextPageToken ?? undefined;
+  } while (pageToken && items.length < max);
+  // Reaching the budget with more pages left means the section is a lower bound, and says so.
+  return { status: "collected", items: items.slice(0, max), complete: !pageToken && items.length <= max };
+}
+
+export function toWorkspaceChromeDevice(device: admin_directory_v1.Schema$ChromeOsDevice): WorkspaceChromeDevice {
+  const expiration = Number(device.autoUpdateExpiration);
+  return {
+    deviceId: device.deviceId ?? "",
+    serialNumber: device.serialNumber ?? undefined,
+    status: device.status ?? undefined,
+    osVersion: device.osVersion ?? undefined,
+    lastSync: device.lastSync ?? undefined,
+    // The Directory API reports this as epoch milliseconds in a string. Absent or zero means unknown.
+    autoUpdateExpiration: Number.isFinite(expiration) && expiration > 0 ? new Date(expiration).toISOString() : undefined,
+    orgUnitPath: device.orgUnitPath ?? undefined,
+    model: device.model ?? undefined
+  };
+}
+
+export function toOAuthGrantEvents(activity: admin_reports_v1.Schema$Activity): OAuthGrantEvent[] {
+  const userEmail = activity.actor?.email;
+  if (!userEmail) return [];
+  return (activity.events ?? []).flatMap((event) => {
+    const parameter = (name: string) => event.parameters?.find((item) => item.name === name);
+    const clientId = parameter("client_id")?.value;
+    if (!clientId) return [];
+    return [{
+      userEmail,
+      clientId,
+      appName: parameter("app_name")?.value ?? undefined,
+      scopes: parameter("scope")?.multiValue ?? [],
+      time: activity.id?.time ?? undefined
+    }];
+  });
 }
 
 function withGoogleSpan<T>(operation: string, call: Parameters<typeof withSpan<T>>[2]): Promise<T> {

@@ -5,6 +5,7 @@ export const TOOL_SCOPES = {
   workspaceGroupsRead: "workspace.groups.read",
   workspaceGroupMembersRead: "workspace.group-members.read",
   workspaceAuditRead: "workspace.audit.read",
+  workspaceChromeDevicesRead: "workspace.chrome-devices.read",
   workspaceGroupMembersPropose: "workspace.group-members.propose",
   workspaceGroupMembersWrite: "workspace.group-members.write"
 } as const;
@@ -18,10 +19,12 @@ export const GOOGLE_SCOPE_BY_TOOL_SCOPE: Partial<Record<ToolScope, string>> = {
   [TOOL_SCOPES.workspaceGroupsRead]: "https://www.googleapis.com/auth/admin.directory.group.readonly",
   [TOOL_SCOPES.workspaceGroupMembersRead]:
     "https://www.googleapis.com/auth/admin.directory.group.member.readonly",
+  [TOOL_SCOPES.workspaceChromeDevicesRead]:
+    "https://www.googleapis.com/auth/admin.directory.device.chromeos.readonly",
   [TOOL_SCOPES.workspaceAuditRead]: "https://www.googleapis.com/auth/admin.reports.audit.readonly"
 };
 
-export const SECURITY_PROFILES = ["inventory", "audit", "risk", "full-readonly", "change"] as const;
+export const SECURITY_PROFILES = ["inventory", "audit", "risk", "assessment", "full-readonly", "change"] as const;
 
 export type SecurityProfile = (typeof SECURITY_PROFILES)[number];
 
@@ -33,6 +36,7 @@ export const TOOL_NAMES = [
   "workspace_user_memberships_list",
   "workspace_admin_activity_search",
   "workspace_privileged_user_review",
+  "workspace_tenant_assessment",
   "workspace_group_membership_change_propose",
   "workspace_group_membership_change_execute"
 ] as const;
@@ -109,6 +113,18 @@ export const TOOL_PERMISSIONS: Record<ToolName, ToolPermission> = {
     ],
     risk: "medium",
     profiles: ["risk", "full-readonly"],
+    readsUntrustedWorkspaceData: true
+  },
+  workspace_tenant_assessment: {
+    name: "workspace_tenant_assessment",
+    title: "Assess Workspace Tenant Posture",
+    requiredScopes: [
+      TOOL_SCOPES.workspaceUsersRead,
+      TOOL_SCOPES.workspaceAuditRead,
+      TOOL_SCOPES.workspaceChromeDevicesRead
+    ],
+    risk: "medium",
+    profiles: ["assessment", "full-readonly"],
     readsUntrustedWorkspaceData: true
   },
   workspace_group_membership_change_propose: {
