@@ -10,6 +10,8 @@ import { SyntheticWorkspaceAdminClient } from "./workspace/syntheticWorkspaceAdm
 try {
   const config = loadHttpAuthConfig();
   const policy = resolveToolPolicy(loadPolicyConfig());
+  // The change flow is a synthetic stdio reference only. HTTP stays read-only.
+  if (policy.profile === "change") throw new Error("Change profile is not available over HTTP");
   const logger = createLogger("info");
   const source = process.env.WORKSPACE_MCP_DATA_SOURCE ?? "synthetic";
   if (!["google", "synthetic"].includes(source)) throw new Error("Invalid data source");

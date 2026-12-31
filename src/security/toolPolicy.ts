@@ -4,12 +4,16 @@ export const TOOL_SCOPES = {
   workspaceUsersRead: "workspace.users.read",
   workspaceGroupsRead: "workspace.groups.read",
   workspaceGroupMembersRead: "workspace.group-members.read",
-  workspaceAuditRead: "workspace.audit.read"
+  workspaceAuditRead: "workspace.audit.read",
+  workspaceGroupMembersPropose: "workspace.group-members.propose",
+  workspaceGroupMembersWrite: "workspace.group-members.write"
 } as const;
 
 export type ToolScope = (typeof TOOL_SCOPES)[keyof typeof TOOL_SCOPES];
 
-export const GOOGLE_SCOPE_BY_TOOL_SCOPE: Record<ToolScope, string> = {
+// Change scopes have no Google mapping on purpose: no code path can mint a
+// write-scoped Google credential. The change flow runs on synthetic data only.
+export const GOOGLE_SCOPE_BY_TOOL_SCOPE: Partial<Record<ToolScope, string>> = {
   [TOOL_SCOPES.workspaceUsersRead]: "https://www.googleapis.com/auth/admin.directory.user.readonly",
   [TOOL_SCOPES.workspaceGroupsRead]: "https://www.googleapis.com/auth/admin.directory.group.readonly",
   [TOOL_SCOPES.workspaceGroupMembersRead]:
@@ -17,7 +21,7 @@ export const GOOGLE_SCOPE_BY_TOOL_SCOPE: Record<ToolScope, string> = {
   [TOOL_SCOPES.workspaceAuditRead]: "https://www.googleapis.com/auth/admin.reports.audit.readonly"
 };
 
-export const SECURITY_PROFILES = ["inventory", "audit", "risk", "full-readonly"] as const;
+export const SECURITY_PROFILES = ["inventory", "audit", "risk", "full-readonly", "change"] as const;
 
 export type SecurityProfile = (typeof SECURITY_PROFILES)[number];
 
@@ -28,7 +32,9 @@ export const TOOL_NAMES = [
   "workspace_group_members_list",
   "workspace_user_memberships_list",
   "workspace_admin_activity_search",
-  "workspace_privileged_user_review"
+  "workspace_privileged_user_review",
+  "workspace_group_membership_change_propose",
+  "workspace_group_membership_change_execute"
 ] as const;
 
 export type ToolName = (typeof TOOL_NAMES)[number];
@@ -37,9 +43,11 @@ export interface ToolPermission {
   name: ToolName;
   title: string;
   requiredScopes: ToolScope[];
-  risk: "low" | "medium";
+  risk: "low" | "medium" | "high";
   profiles: SecurityProfile[];
   readsUntrustedWorkspaceData: boolean;
+  /** True only for tools that can change Workspace state after an approved proposal. */
+  mutatesWorkspace?: boolean;
 }
 
 export const TOOL_PERMISSIONS: Record<ToolName, ToolPermission> = {
@@ -102,6 +110,23 @@ export const TOOL_PERMISSIONS: Record<ToolName, ToolPermission> = {
     risk: "medium",
     profiles: ["risk", "full-readonly"],
     readsUntrustedWorkspaceData: true
+  },
+  workspace_group_membership_change_propose: {
+    name: "workspace_group_membership_change_propose",
+    title: "Propose Group Membership Change",
+    requiredScopes: [TOOL_SCOPES.workspaceGroupMembersPropose],
+    risk: "medium",
+    profiles: ["change"],
+    readsUntrustedWorkspaceData: true
+  },
+  workspace_group_membership_change_execute: {
+    name: "workspace_group_membership_change_execute",
+    title: "Execute Approved Group Membership Change",
+    requiredScopes: [TOOL_SCOPES.workspaceGroupMembersWrite],
+    risk: "high",
+    profiles: ["change"],
+    readsUntrustedWorkspaceData: true,
+    mutatesWorkspace: true
   }
 };
 
@@ -147,7 +172,13 @@ export function canExposeTool(policy: ToolPolicy, toolName: ToolName): boolean {
 }
 
 export function toGoogleScopes(toolScopes: ToolScope[]): string[] {
-  return unique(toolScopes.map((scope) => GOOGLE_SCOPE_BY_TOOL_SCOPE[scope]));
+  return unique(
+    toolScopes.map((scope) => {
+      const googleScope = GOOGLE_SCOPE_BY_TOOL_SCOPE[scope];
+      if (!googleScope) throw new Error("SYNTHETIC_ONLY_SCOPE");
+      return googleScope;
+    })
+  );
 }
 
 export function parseToolNames(value: string | undefined): ToolName[] | undefined {

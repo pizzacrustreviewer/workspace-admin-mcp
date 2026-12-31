@@ -1,7 +1,7 @@
 {
   "name": "google-workspace-mcp-admin-server",
-  "version": "0.2.0",
-  "description": "Read-only MCP server for Google Workspace admin intelligence with enterprise guardrails.",
+  "version": "0.3.0",
+  "description": "MCP server for Google Workspace privileged-user investigation: scoped discovery, deterministic findings, and an approval-gated change flow.",
   "type": "module",
   "bin": {
     "workspace-admin-mcp": "./dist/index.js"
@@ -10,6 +10,8 @@
     "build": "tsc -p tsconfig.build.json",
     "dev": "tsx src/index.ts",
     "dev:http": "tsx src/http.ts",
+    "demo": "tsx src/demo/run.ts",
+    "approve": "tsx src/approve.ts",
     "dev:traced": "node --import tsx --import ./src/instrumentation.ts ./src/index.ts",
     "test": "vitest run",
     "typecheck": "tsc -p tsconfig.json --noEmit",

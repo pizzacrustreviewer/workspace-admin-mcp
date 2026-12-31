@@ -1,6 +1,8 @@
 #!/usr/bin/env node
 import { serveStdio } from "@modelcontextprotocol/server/stdio";
-import { assertSyntheticStdio, loadPolicyConfig } from "./config.js";
+import { ChangeController } from "./changes/changeController.js";
+import { FileProposalStore } from "./changes/proposalStore.js";
+import { assertSyntheticStdio, changeDirectory, loadPolicyConfig, SYNTHETIC_PRINCIPAL, SYNTHETIC_TENANT } from "./config.js";
 import { createLogger } from "./logger.js";
 import { createMcpServer } from "./mcpServer.js";
 import { resolveToolPolicy } from "./security/toolPolicy.js";
@@ -11,6 +13,12 @@ function main() {
   const logger = createLogger("info");
   const policy = resolveToolPolicy(loadPolicyConfig());
   const client = new SyntheticWorkspaceAdminClient();
+  // Change tools are offered only under the explicit change profile, against synthetic data.
+  const changes = policy.profile === "change"
+    ? new ChangeController(client, new FileProposalStore(changeDirectory()), {
+        principal: SYNTHETIC_PRINCIPAL, tenant: SYNTHETIC_TENANT
+      })
+    : undefined;
   logger.info("server_starting", {
     name: "google-workspace-admin",
     dataSource: "synthetic",
@@ -19,7 +27,7 @@ function main() {
     grantedScopes: policy.grantedScopes
   });
 
-  serveStdio(() => createMcpServer(client, logger, policy), {
+  serveStdio(() => createMcpServer(client, logger, policy, changes), {
     onerror: () => logger.error("transport_error", { code: "STDIO_TRANSPORT_ERROR" })
   });
 }

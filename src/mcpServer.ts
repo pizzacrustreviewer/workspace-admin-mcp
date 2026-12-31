@@ -1,11 +1,12 @@
-import { randomUUID } from "node:crypto";
 import { McpServer } from "@modelcontextprotocol/server";
-import type { ToolAnnotations } from "@modelcontextprotocol/server";
-import { SpanKind } from "@opentelemetry/api";
 import * as z from "zod/v4";
+import type { ChangeController } from "./changes/changeController.js";
+import { registerChangeTools } from "./changeTools.js";
 import { Logger } from "./logger.js";
-import { canExposeTool, ToolName, ToolPolicy, TOOL_PERMISSIONS } from "./security/toolPolicy.js";
-import { mcpParentContext, withSpan } from "./telemetry.js";
+import { ToolPolicy } from "./security/toolPolicy.js";
+import {
+  assertToolAllowed, jsonResponse, resultPageSchema, toolCanBeRegistered, toolConfig, withToolSpan
+} from "./toolRuntime.js";
 import { buildPrivilegedUserReview } from "./workspace/privilegedUserReview.js";
 import {
   ResultPage,
@@ -79,13 +80,16 @@ const WorkspaceUserSchema = z.object({
   isAdmin: z.boolean(),
   isDelegatedAdmin: z.boolean(),
   lastLoginTime: z.string().optional(),
-  orgUnitPath: z.string().optional()
+  orgUnitPath: z.string().optional(),
+  isEnrolledIn2Sv: z.boolean().optional(),
+  isEnforcedIn2Sv: z.boolean().optional()
 });
 
 const WorkspaceGroupSchema = z.object({
   id: z.string(),
   email: z.string(),
   name: z.string().optional(),
+  description: z.string().optional(),
   directMembersCount: z.string().optional(),
   adminCreated: z.boolean().optional()
 });
@@ -150,28 +154,29 @@ const PrivilegedUserReviewOutput = z.object({
     }),
     memberships: resultPageSchema(WorkspaceGroupSchema),
     recentAdminActivity: resultPageSchema(WorkspaceActivitySchema),
+    evidenceWindow: z.object({ startTime: z.string(), endTime: z.string() }).optional(),
     findings: z.array(
       z.object({
-        severity: z.literal("high"),
+        rule: z.string(),
+        severity: z.enum(["high", "medium"]),
         title: z.string(),
-        evidence: z.object({
-          userId: z.string(),
-          suspended: z.boolean(),
-          archived: z.boolean()
-        })
+        evidence: z.record(z.string(), z.union([z.string(), z.boolean(), z.number()]))
       })
-    )
+    ),
+    evidenceGaps: z.array(z.object({ code: z.string(), detail: z.string() })),
+    dataHandling: z.string()
   })
 });
 
 export function createMcpServer(
   client: WorkspaceAdminClient,
   logger: Logger,
-  policy: ToolPolicy
+  policy: ToolPolicy,
+  changes?: ChangeController
 ): McpServer {
   const server = new McpServer({
     name: "google-workspace-admin",
-    version: "0.2.0"
+    version: "0.3.0"
   });
 
   if (toolCanBeRegistered(policy, logger, "workspace_users_list")) {
@@ -361,7 +366,11 @@ export function createMcpServer(
               pageToken: args.activityPageToken
             })
           ]);
-          const review = buildPrivilegedUserReview({ user, memberships, activities });
+          const review = buildPrivilegedUserReview({
+            user, memberships, activities,
+            evidenceWindow: { startTime: args.startTime, endTime: args.endTime }
+          });
+          span.setAttribute("workspace.result.evidence_gap_count", review.evidenceGaps.length);
           span.setAttribute("workspace.result.finding_count", review.findings.length);
           span.setAttribute("workspace.result.memberships_complete", memberships.complete);
           span.setAttribute("workspace.result.activity_complete", activities.complete);
@@ -370,32 +379,10 @@ export function createMcpServer(
     );
   }
 
+  // Change tools exist only when the entrypoint supplies a controller. HTTP never does.
+  if (changes) registerChangeTools(server, changes, logger, policy);
+
   return server;
-}
-
-function toolConfig<Input extends z.ZodType, Output extends z.ZodType>(
-  name: ToolName,
-  description: string,
-  inputSchema: Input,
-  outputSchema: Output
-) {
-  return {
-    title: TOOL_PERMISSIONS[name].title,
-    description,
-    inputSchema,
-    outputSchema,
-    annotations: readOnlyAnnotations(name),
-    _meta: toolMeta(name)
-  };
-}
-
-function resultPageSchema<T extends z.ZodType>(itemSchema: T) {
-  return z.object({
-    items: z.array(itemSchema),
-    resultCount: z.number().int().nonnegative(),
-    nextPageToken: z.string().optional(),
-    complete: z.boolean()
-  });
 }
 
 function validateActivityWindow(
@@ -439,110 +426,4 @@ function recordPageResult(
 ): void {
   span.setAttribute("workspace.result.count", page.resultCount);
   span.setAttribute("workspace.result.complete", page.complete);
-}
-
-function toolCanBeRegistered(policy: ToolPolicy, logger: Logger, name: ToolName): boolean {
-  if (!canExposeTool(policy, name)) {
-    logger.info("tool_hidden", {
-      tool: name,
-      securityProfile: policy.profile,
-      requiredScopes: TOOL_PERMISSIONS[name].requiredScopes
-    });
-    return false;
-  }
-
-  return true;
-}
-
-async function assertToolAllowed(policy: ToolPolicy, logger: Logger, name: ToolName): Promise<void> {
-  await withSpan(
-    "policy.evaluate",
-    {
-      attributes: {
-        "policy.engine": "workspace-tool-policy",
-        "policy.profile": policy.profile,
-        "mcp.tool.name": name,
-        "policy.required_scopes": TOOL_PERMISSIONS[name].requiredScopes
-      }
-    },
-    async (span) => {
-      const allowed = canExposeTool(policy, name);
-      span.setAttribute("policy.decision", allowed ? "allow" : "deny");
-      if (allowed) {
-        return;
-      }
-
-      logger.warn("tool_denied", {
-        tool: name,
-        securityProfile: policy.profile,
-        requiredScopes: TOOL_PERMISSIONS[name].requiredScopes
-      });
-      throw new Error(`Tool not permitted by server policy: ${name}`);
-    }
-  );
-}
-
-function withToolSpan<T>(
-  name: ToolName,
-  policy: ToolPolicy,
-  logger: Logger,
-  meta: Parameters<typeof mcpParentContext>[0],
-  operation: Parameters<typeof withSpan<T>>[2]
-): Promise<T> {
-  return withSpan(
-    `tools/call ${name}`,
-    {
-      kind: SpanKind.SERVER,
-      parentContext: mcpParentContext(meta),
-      attributes: {
-        "mcp.method.name": "tools/call",
-        "mcp.tool.name": name,
-        "mcp.tool.read_only": true,
-        "policy.profile": policy.profile
-      }
-    },
-    async (span) => {
-      try {
-        return await operation(span);
-      } catch {
-        const operationId = randomUUID();
-        const code = "WORKSPACE_TOOL_FAILED";
-        span.setAttribute("workspace.operation.id", operationId);
-        logger.error("tool_failed", { tool: name, code, operationId });
-        // The SDK returns thrown messages to callers. Never attach the original cause.
-        throw new Error(`${code}: Request could not be completed. Reference: ${operationId}`);
-      }
-    }
-  );
-}
-
-function readOnlyAnnotations(name: ToolName): ToolAnnotations {
-  return {
-    readOnlyHint: true,
-    destructiveHint: false,
-    idempotentHint: true,
-    openWorldHint: TOOL_PERMISSIONS[name].readsUntrustedWorkspaceData
-  };
-}
-
-function toolMeta(name: ToolName) {
-  return {
-    "com.anthony.workspace-admin/security-profile-risk": TOOL_PERMISSIONS[name].risk,
-    "com.anthony.workspace-admin/required-scopes": TOOL_PERMISSIONS[name].requiredScopes,
-    "com.anthony.workspace-admin/permission-boundary": "server-enforced"
-  };
-}
-
-function jsonResponse<T extends Record<string, unknown>>(schema: z.ZodType<T>, data: T) {
-  // Validate inside the sanitized failure boundary, before the SDK's own validation.
-  const validated = schema.parse(data);
-  return {
-    content: [
-      {
-        type: "text" as const,
-        text: JSON.stringify(validated, null, 2)
-      }
-    ],
-    structuredContent: validated
-  };
 }

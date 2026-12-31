@@ -16,9 +16,9 @@ describe the project as an experimental prototype. Do not claim production readi
 
 | Order | Deliverable | Current status | Completion evidence |
 | --- | --- | --- | --- |
-| 1 | Correct scope and evidence contract | In progress: explicit policy config fails closed | Canonical subject resolution, fail-closed config, policy-controlled sensitive fields, explicit unknown/partial evidence, regression tests |
+| 1 | Correct scope and evidence contract | In progress: explicit policy config fails closed; reviews report evidence windows and gaps | Canonical subject resolution, fail-closed config, policy-controlled sensitive fields, explicit unknown/partial evidence, regression tests |
 | 2 | Reliable bounded reads | In progress: page continuation fixed | Deadlines, classified bounded retries, concurrency/result budgets, timeout and partial-failure tests |
-| 3 | Credential-free demo and adversarial fixtures | In progress: synthetic stdio and startup smoke test | Documented command works from a clean checkout; normal, incomplete, and denied cases are reproducible without Google or a paid model |
+| 3 | Credential-free demo and adversarial fixtures | Implemented: `npm run demo` covers normal, hostile and denied cases, and runs in CI | Documented command works from a clean checkout; normal, incomplete, and denied cases are reproducible without Google or a paid model |
 | 4 | Authenticated, credential-isolated deployment | In progress: HTTP JWT verification and per-request tool scopes; deployment unverified | One real identity-provider flow, per-request grants, isolated Google identity, negative authorization/credential-access tests, protected audit records, trace example |
 | 5 | Real Workspace verification | Blocked on test tenant | Dummy-account fixtures; actual scope denial, actor semantics, pagination, membership and error checks; reproducible integration report |
 | 6 | Open-source release packaging | Not started | Fresh-install and client smoke tests, supported runtime CI, secret/dependency checks, contribution/security guidance, deployment and incident runbooks, changelog, reviewed merge and tagged release |
@@ -52,7 +52,7 @@ Retain `WorkspaceAdminClient`, the central tool policy, restricted `risk` profil
 structured results, deterministic findings, and content-free tracing. Do not merge
 the old Python mutation or deployment paths into the current runtime wholesale.
 
-Version 0.2 has synthetic-only stdio and an experimental authenticated HTTP path.
+Version 0.3 has synthetic-only stdio and an experimental authenticated HTTP path.
 Passing application tests does not prove agent containment, Google integration,
 or a deployed identity-provider flow. See [HTTP Deployment](HTTP_DEPLOYMENT.md).
 
@@ -129,7 +129,11 @@ Run Google integration tests only in a separately authorized test tenant.
 
 ## Later - One Approval-Gated Write
 
-Only after the read boundary is demonstrated: an exact group-membership change.
+A synthetic-only reference of this flow shipped in 0.3 to make the approval
+contract testable; see [Change Flow](CHANGE_FLOW.md). It does not satisfy this
+milestone, which requires a real tenant and an isolated approval channel.
+
+Against a real tenant, only after the read boundary is demonstrated: an exact group-membership change.
 Bind approval to principal, tenant, immutable diff hash, operation ID, and expiry.
 Recheck policy and provider preconditions immediately before execution. Use durable
 operation records, reject replay, and reconcile ambiguous provider outcomes before

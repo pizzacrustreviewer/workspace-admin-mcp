@@ -163,7 +163,9 @@ export function toWorkspaceUser(user: admin_directory_v1.Schema$User): Workspace
     isAdmin: user.isAdmin ?? false,
     isDelegatedAdmin: user.isDelegatedAdmin ?? false,
     lastLoginTime: user.lastLoginTime ?? undefined,
-    orgUnitPath: user.orgUnitPath ?? undefined
+    orgUnitPath: user.orgUnitPath ?? undefined,
+    isEnrolledIn2Sv: user.isEnrolledIn2Sv ?? undefined,
+    isEnforcedIn2Sv: user.isEnforcedIn2Sv ?? undefined
   };
 }
 
@@ -172,6 +174,7 @@ export function toWorkspaceGroup(group: admin_directory_v1.Schema$Group): Worksp
     id: group.id ?? "",
     email: group.email ?? "",
     name: group.name ?? undefined,
+    description: group.description || undefined,
     directMembersCount: group.directMembersCount ?? undefined,
     adminCreated: group.adminCreated ?? undefined
   };

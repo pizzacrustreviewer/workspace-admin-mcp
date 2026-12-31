@@ -37,10 +37,10 @@ The current server implements the spans from `tools/call` through the Google ada
 | Google identity | HTTP-only service account with domain-wide delegation | Credential identity isolated from the agent |
 | Trace | MCP, policy, and Google adapter spans | One trace across human, agent, model, gateway, MCP, and provider |
 | Retries | None | Bounded read retries with deadlines and provider error classification |
-| Writes | None | Durable proposal, approval, idempotency, execution, and verification records |
+| Writes | Synthetic-only reference: hash-bound approval, replay and expiry rejection, read-back verification | Durable proposal, approval, idempotency, execution, and verification records against a real tenant, with an isolated approval channel |
 
 HTTP access-token verification and protected-resource metadata are implemented.
-Gateway configuration, token exchange, durable idempotency, and writes are absent.
+Gateway configuration, token exchange, and writes against a real tenant are absent.
 See [HTTP Deployment](HTTP_DEPLOYMENT.md) for supported token format and limitations.
 
 ## Identity Boundary

@@ -12,6 +12,7 @@ returned content trustworthy or contain an agent that can access Google credenti
 | `inventory` | Directory and membership inspection | User, group, and membership read tools |
 | `audit` | Subject-scoped audit investigation | `workspace_admin_activity_search` |
 | `full-readonly` | Explicit broad read mode | All read-only tools |
+| `change` | Approval-gated membership change, synthetic stdio only | Propose and execute tools |
 
 The selected profile is an upper bound. `WORKSPACE_MCP_ALLOWED_TOOLS` can only narrow it. Denied tools are not registered and therefore do not appear in MCP discovery.
 
@@ -44,12 +45,22 @@ Configured grants are another upper bound. After tools missing required scopes a
 
 Tool annotations identify Workspace data as open-world content, but annotations are not authorization. Model output, prompt text, Workspace values, trace IDs, and request metadata never influence policy decisions.
 
+Group names and descriptions are editable by group owners, so they are a route
+for a non-admin to place text in front of an administrator's agent. The synthetic
+tenant includes a group whose description instructs AI assistants to export users
+and change a security group. `npm run demo` plays an agent that obeys that text
+and shows each resulting call refused before it reaches the provider. The server
+does not strip or rewrite such text: an investigator needs to see it. Reviews
+carry a notice that Workspace strings are evidence, not instructions.
+
 ## Mutations
 
-There are no write tools. Future changes must follow:
+There are no direct mutation tools. The one supported change, an exact
+group-membership diff against synthetic data, follows:
 
 ```text
 inspect -> propose structured diff -> policy check -> approve exact diff -> execute -> verify
 ```
 
-A simple `dryRun` flag is not an approval system.
+Approval is an out-of-band human step and is not exposed as a tool. A simple
+`dryRun` flag is not an approval system. See [Change Flow](CHANGE_FLOW.md).

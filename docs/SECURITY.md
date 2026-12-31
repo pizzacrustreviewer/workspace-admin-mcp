@@ -2,14 +2,14 @@
 
 ## Current Posture
 
-- Read-only Google scopes and no mutation tools
+- Read-only Google scopes. No Google write scope can be derived, and the only mutation path is the approval-gated synthetic change flow
 - Restricted default tool catalog
 - Tool discovery and invocation checks enforced by server policy
 - Google scopes narrowed to the final exposed tools
 - Dedicated scope for group membership reads
 - Bounded pages and subject-scoped audit windows
 - Audit parameters excluded by default
-- Structured outputs with completeness markers
+- Structured outputs with completeness markers and explicit evidence gaps
 - Redacted JSON logs
 - Content-free OpenTelemetry attributes
 - Inbound `tracestate` and baggage dropped
@@ -35,7 +35,9 @@ The `risk` profile does not require the group-member scope because its membershi
 
 | Risk | Current mitigation |
 | --- | --- |
-| Model attempts an identity or access change | No write tools exist. |
+| Model attempts an identity or access change | Read profiles have no write tools. Under `change`, execution requires a human approval bound to the exact diff hash. |
+| Planted text in Workspace data steers the model | Named tools outside the catalog are refused before the provider is called; no tool grants approval. Demonstrated by `npm run demo`. |
+| An empty findings list is read as a clean account | Reviews list evidence gaps, including that actions affecting the subject were not searched. |
 | Broad catalog increases accidental tool use | Profile-disallowed tools are absent from discovery. |
 | Config grants unnecessary provider scopes | Scopes are recalculated from the final exposed catalog. |
 | Google data leaks through logs or traces | Logs redact emails and credentials; spans contain allowlisted operational metadata only. |

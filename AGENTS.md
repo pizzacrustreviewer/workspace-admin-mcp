@@ -39,14 +39,18 @@ Approval must bind the principal, tenant, exact diff hash, operation ID, and exp
 
 ## Current Boundary
 
-Version 0.2 provides synthetic-only local stdio and an experimental authenticated
-HTTP service. It supports scoped discovery, structured pages, deterministic review,
+Version 0.3 provides synthetic-only local stdio and an experimental read-only
+authenticated HTTP service. The `change` profile offers one approval-gated
+group-membership change against synthetic data; approval is never an MCP tool,
+change scopes never map to a Google scope, and HTTP refuses the profile.
+It supports scoped discovery, structured pages, deterministic review,
 redacted logs, and OpenTelemetry spans through the Google adapter. HTTP verifies
 JWT access tokens per request and intersects scopes with static server policy.
 
 Protected-resource metadata is implemented. Real IdP/Google integration and isolated
 deployment remain unverified. Per-investigation grants, durable principal audit,
-gateway configuration, token exchange, durable idempotency, and writes are absent.
+gateway configuration, token exchange, an isolated approval channel, and writes
+against a real tenant are absent.
 Never restore Google credentials to the stdio/client setup.
 
 ## Engineering Rules

@@ -13,7 +13,7 @@ import {
   type RequestMeta
 } from "@modelcontextprotocol/server";
 
-const tracer = trace.getTracer("com.anthony.workspace-admin", "0.2.0");
+const tracer = trace.getTracer("com.anthony.workspace-admin", "0.3.0");
 
 export interface SpanOptions {
   attributes?: Attributes;

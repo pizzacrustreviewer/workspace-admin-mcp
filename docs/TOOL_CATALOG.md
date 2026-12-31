@@ -11,6 +11,8 @@ MCP descriptions stay short; this document carries the detailed authorization co
 | `workspace_user_memberships_list` | `inventory`, `full-readonly` | groups | Groups containing one user. |
 | `workspace_group_members_list` | `inventory`, `full-readonly` | group-members | Direct members of one group. |
 | `workspace_admin_activity_search` | `audit`, `full-readonly` | audit | One actor, maximum 31-day window, parameters opt-in; aggregate `all` is rejected. |
+| `workspace_group_membership_change_propose` | `change` | group-members.propose | Synthetic only. Reads membership, stores a proposal, changes nothing. |
+| `workspace_group_membership_change_execute` | `change` | group-members.write | Synthetic only. Requires prior human approval of the exact diff hash. |
 
 Internal scope names:
 
@@ -21,7 +23,22 @@ group-members  workspace.group-members.read
 audit          workspace.audit.read
 ```
 
-All tools are read-only, logically idempotent for a single provider view, and marked `openWorldHint: true` because Workspace content is untrusted input to the calling model.
+All tools except `workspace_group_membership_change_execute` are annotated read-only and logically idempotent for a single provider view. Every tool is marked `openWorldHint: true` because Workspace content is untrusted input to the calling model. The change scopes map to no Google OAuth scope. See [Change Flow](CHANGE_FLOW.md).
+
+## Review Findings
+
+`workspace_privileged_user_review` applies these rules to administrators and delegated administrators:
+
+| Rule | Severity | Evidence |
+| --- | --- | --- |
+| `ADMIN_ON_INACTIVE_ACCOUNT` | high | `suspended` or `archived` is true while an admin flag is set. |
+| `ADMIN_WITHOUT_2SV` | high | `isEnrolledIn2Sv` is false. |
+| `ADMIN_2SV_NOT_ENFORCED` | medium | Enrolled, but `isEnforcedIn2Sv` is false. |
+| `ADMIN_DORMANT` | medium | Active account that has never signed in, or not within 90 days of the evidence window end. |
+
+A field the provider did not report produces an evidence gap, never a pass. Every
+review also reports `ACTIONS_AFFECTING_SUBJECT_NOT_SEARCHED`, because the audit
+selector is the actor.
 
 ## Evidence Continuation
 
