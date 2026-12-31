@@ -39,10 +39,11 @@ Approval must bind the principal, tenant, exact diff hash, operation ID, and exp
 
 ## Current Boundary
 
-Version 0.3 provides synthetic-only local stdio and an experimental read-only
+Version 0.4 provides synthetic-only local stdio and an experimental read-only
 authenticated HTTP service. The `change` profile offers one approval-gated
 group-membership change against synthetic data; approval is never an MCP tool,
 change scopes never map to a Google scope, and HTTP refuses the profile.
+The `assessment` profile offers one whole-tenant read within server-set budgets.
 It supports scoped discovery, structured pages, deterministic review,
 redacted logs, and OpenTelemetry spans through the Google adapter. HTTP verifies
 JWT access tokens per request and intersects scopes with static server policy.

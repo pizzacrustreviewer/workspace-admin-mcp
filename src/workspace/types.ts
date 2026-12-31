@@ -119,3 +119,57 @@ export interface GroupMembershipChangeProvider {
   addGroupMember(groupKey: string, userKey: string): Promise<void>;
   removeGroupMember(groupKey: string, userKey: string): Promise<void>;
 }
+
+// ---------------------------------------------------------------- tenant assessment
+
+export interface WorkspaceChromeDevice {
+  deviceId: string;
+  serialNumber?: string;
+  /** ACTIVE, DISABLED, DEPROVISIONED and similar, as the provider reports it. */
+  status?: string;
+  osVersion?: string;
+  lastSync?: string;
+  /** ISO time after which the device stops receiving automatic updates. */
+  autoUpdateExpiration?: string;
+  orgUnitPath?: string;
+  model?: string;
+}
+
+/** One "user authorized an app" event from the token audit log. */
+export interface OAuthGrantEvent {
+  userEmail: string;
+  clientId: string;
+  appName?: string;
+  scopes: string[];
+  time?: string;
+}
+
+/** A part of the snapshot is either collected (possibly partially) or explicitly not collected. */
+export type SnapshotSection<T> =
+  | { status: "collected"; items: T[]; complete: boolean }
+  | { status: "not_collected"; reason: string };
+
+export type SsoCoverage =
+  | { status: "collected"; orgUnitPaths: string[]; groupMemberEmails: string[] }
+  | { status: "not_collected"; reason: string };
+
+export interface TenantSnapshot {
+  collectedAt: string;
+  users: SnapshotSection<WorkspaceUser>;
+  chromeDevices: SnapshotSection<WorkspaceChromeDevice>;
+  oauthGrants: SnapshotSection<OAuthGrantEvent> & { windowStart?: string; windowEnd?: string };
+  sso: SsoCoverage;
+}
+
+/** Hard ceilings on how much one assessment may read. Set by the server, never by the caller. */
+export interface SnapshotBudget {
+  maxUsers: number;
+  maxDevices: number;
+  maxGrantEvents: number;
+  grantWindowDays: number;
+  asOf: string;
+}
+
+export interface TenantSnapshotSource {
+  collectTenantSnapshot(budget: SnapshotBudget): Promise<TenantSnapshot>;
+}

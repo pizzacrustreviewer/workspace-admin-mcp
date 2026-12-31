@@ -11,6 +11,7 @@ MCP descriptions stay short; this document carries the detailed authorization co
 | `workspace_user_memberships_list` | `inventory`, `full-readonly` | groups | Groups containing one user. |
 | `workspace_group_members_list` | `inventory`, `full-readonly` | group-members | Direct members of one group. |
 | `workspace_admin_activity_search` | `audit`, `full-readonly` | audit | One actor, maximum 31-day window, parameters opt-in; aggregate `all` is rejected. |
+| `workspace_tenant_assessment` | `assessment`, `full-readonly` | users, audit, chrome-devices | Whole-tenant rules over one budgeted snapshot. See [Tenant Assessment](TENANT_ASSESSMENT.md). |
 | `workspace_group_membership_change_propose` | `change` | group-members.propose | Synthetic only. Reads membership, stores a proposal, changes nothing. |
 | `workspace_group_membership_change_execute` | `change` | group-members.write | Synthetic only. Requires prior human approval of the exact diff hash. |
 
@@ -21,6 +22,7 @@ users          workspace.users.read
 groups         workspace.groups.read
 group-members  workspace.group-members.read
 audit          workspace.audit.read
+chrome-devices workspace.chrome-devices.read
 ```
 
 All tools except `workspace_group_membership_change_execute` are annotated read-only and logically idempotent for a single provider view. Every tool is marked `openWorldHint: true` because Workspace content is untrusted input to the calling model. The change scopes map to no Google OAuth scope. See [Change Flow](CHANGE_FLOW.md).
