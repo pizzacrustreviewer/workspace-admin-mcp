@@ -37,12 +37,18 @@ required. Coverage includes:
   altered stored proposals, changed preconditions, foreign principals, and the
   absence of change tools from read profiles and from Google scope derivation.
 
-## Limits of the Evidence
-
 - The tenant assessment: every rule at its boundary, whole-segment organizational
   unit matching, unknown fields surfaced as gaps, budget-limited sections marked
   incomplete, Google page-following and record mapping against mocked responses,
   and scope derivation to three read-only Google scopes.
+- The approval command: the stored change is shown before the prompt, no
+  approval without an interactive terminal or the typed confirmation, wrong and
+  missing hashes, and control characters in stored text.
+- Failure diagnosis and attribution: the failure log carries error class,
+  provider status and schema field paths but never the message, and every HTTP
+  log line for a request carries the verified caller.
+
+## Limits of the Evidence
 
 The demo's obedient agent is a script, not a model. It shows the server boundary
 holds when a model is fully compromised; it does not measure how often a real

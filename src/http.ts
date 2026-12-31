@@ -1,4 +1,4 @@
-import { loadConfig, loadPolicyConfig } from "./config.js";
+import { loadConfig, loadLogLevel, loadPolicyConfig } from "./config.js";
 import { createLogger } from "./logger.js";
 import { createHttpServer, createProtectedHttpHandler } from "./httpServer.js";
 import { createTokenVerifier, loadHttpAuthConfig } from "./security/httpAuth.js";
@@ -12,7 +12,7 @@ try {
   const policy = resolveToolPolicy(loadPolicyConfig());
   // The change flow is a synthetic stdio reference only. HTTP stays read-only.
   if (policy.profile === "change") throw new Error("Change profile is not available over HTTP");
-  const logger = createLogger("info");
+  const logger = createLogger(loadLogLevel());
   const source = process.env.WORKSPACE_MCP_DATA_SOURCE ?? "synthetic";
   if (!["google", "synthetic"].includes(source)) throw new Error("Invalid data source");
   const googleConfig = source === "google" ? loadConfig() : undefined;

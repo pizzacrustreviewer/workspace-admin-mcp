@@ -2,7 +2,7 @@
 import { serveStdio } from "@modelcontextprotocol/server/stdio";
 import { ChangeController } from "./changes/changeController.js";
 import { FileProposalStore } from "./changes/proposalStore.js";
-import { assertSyntheticStdio, changeDirectory, loadPolicyConfig, SYNTHETIC_PRINCIPAL, SYNTHETIC_TENANT } from "./config.js";
+import { assertSyntheticStdio, changeDirectory, loadLogLevel, loadPolicyConfig, SYNTHETIC_PRINCIPAL, SYNTHETIC_TENANT } from "./config.js";
 import { createLogger } from "./logger.js";
 import { createMcpServer } from "./mcpServer.js";
 import { resolveToolPolicy } from "./security/toolPolicy.js";
@@ -10,7 +10,7 @@ import { SyntheticWorkspaceAdminClient } from "./workspace/syntheticWorkspaceAdm
 
 function main() {
   assertSyntheticStdio();
-  const logger = createLogger("info");
+  const logger = createLogger(loadLogLevel());
   const policy = resolveToolPolicy(loadPolicyConfig());
   const client = new SyntheticWorkspaceAdminClient();
   // Change tools are offered only under the explicit change profile, against synthetic data.

@@ -13,7 +13,7 @@ const Settings = z.object({
   allowedSubjects: z.array(z.string().trim().min(1).max(256)).min(1)
 });
 export type HttpAuthConfig = z.infer<typeof Settings>;
-export interface Principal { subject: string; scopes: string[]; }
+export interface Principal { subject: string; clientId: string; scopes: string[]; }
 
 export function loadHttpAuthConfig(env: NodeJS.ProcessEnv = process.env): HttpAuthConfig {
   return Settings.parse({
@@ -38,6 +38,6 @@ export function createTokenVerifier(config: HttpAuthConfig, key?: JWTVerifyGetKe
         !settings.allowedSubjects.includes(payload.sub)) {
       throw new Error("Unauthorized principal");
     }
-    return { subject: payload.sub, scopes: payload.scope.split(" ").filter(Boolean) };
+    return { subject: payload.sub, clientId: payload.client_id, scopes: payload.scope.split(" ").filter(Boolean) };
   };
 }

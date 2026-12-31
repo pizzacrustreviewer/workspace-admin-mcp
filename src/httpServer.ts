@@ -2,7 +2,7 @@ import { createServer } from "node:http";
 import { createMcpHandler } from "@modelcontextprotocol/server";
 import { toNodeHandler } from "@modelcontextprotocol/node";
 import { createMcpServer } from "./mcpServer.js";
-import type { Logger } from "./logger.js";
+import { withFields, type Logger } from "./logger.js";
 import { resolveToolPolicy, type ToolPolicy } from "./security/toolPolicy.js";
 import type { HttpAuthConfig, Principal } from "./security/httpAuth.js";
 import type { WorkspaceAdminClient } from "./workspace/types.js";
@@ -49,17 +49,21 @@ export function createProtectedHttpHandler(options: {
     if (request.headers.get("content-type")?.split(";")[0].trim() !== "application/json") {
       return reply(415, "unsupported_media_type");
     }
+    // Every log line for this request, including each tool call, carries the verified caller.
+    // This is a record on the service's own log stream, not tamper-evident audit storage.
+    const logger = withFields(options.logger, { caller: principal.subject, callerClient: principal.clientId });
+    logger.info("http_request_admitted", { exposedTools: policy.allowedTools });
     // Neither the inbound token nor the caller's metadata is passed to the Google factory.
-    const handler = createMcpHandler(() => createMcpServer(options.clientForPolicy(policy), options.logger, policy), {
+    const handler = createMcpHandler(() => createMcpServer(options.clientForPolicy(policy), logger, policy), {
       legacy: "stateless", responseMode: "json", maxSubscriptions: 0,
-      onerror: () => options.logger.error("http_protocol_error", { code: "MCP_PROTOCOL_ERROR" })
+      onerror: () => logger.error("http_protocol_error", { code: "MCP_PROTOCOL_ERROR" })
     });
     try {
       const response = await handler.fetch(request);
       response.headers.set("Cache-Control", "no-store");
       return response;
     } catch {
-      options.logger.error("http_request_failed", { code: "MCP_REQUEST_FAILED" });
+      logger.error("http_request_failed", { code: "MCP_REQUEST_FAILED" });
       return reply(500, "request_failed");
     } finally { await handler.close(); }
   } };

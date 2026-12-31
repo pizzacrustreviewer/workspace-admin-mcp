@@ -71,7 +71,33 @@ export function redact(value: unknown): unknown {
   return value;
 }
 
+/**
+ * Fields that identify the verified caller. They come only from a validated access token whose
+ * subject the operator allow-listed, never from Workspace data, so they are written as received.
+ */
+const CALLER_KEYS = new Set(["caller", "callerClient"]);
+
+/** Adds the same fields to every line, so each tool call is attributable to the admitted caller. */
+export function withFields(logger: Logger, bound: Record<string, unknown>): Logger {
+  const merge = (fields?: Record<string, unknown>) => ({ ...fields, ...bound });
+  return {
+    debug: (event, fields) => logger.debug(event, merge(fields)),
+    info: (event, fields) => logger.info(event, merge(fields)),
+    warn: (event, fields) => logger.warn(event, merge(fields)),
+    error: (event, fields) => logger.error(event, merge(fields))
+  };
+}
+
 function redactSensitiveKey(key: string, value: unknown): unknown {
+  if (CALLER_KEYS.has(key) && typeof value === "string") {
+    return value.replace(/\p{Cc}/gu, "?").slice(0, 256);
+  }
+
+  // A flag such as hasPageToken says whether a value exists; it is not the value.
+  if (typeof value === "boolean") {
+    return value;
+  }
+
   if (/private.*key|credential|token|secret|password/i.test(key)) {
     return "[REDACTED]";
   }

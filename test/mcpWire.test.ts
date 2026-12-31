@@ -132,10 +132,10 @@ describe.each(["2025-11-25", "2026-07-28"] as const)("MCP stdio %s", (version) =
     expect(JSON.stringify(reply)).toContain("WORKSPACE_TOOL_FAILED");
     expect(JSON.stringify(reply)).not.toContain(marker);
     expect(wire.logger.error).toHaveBeenCalledWith("tool_failed", expect.objectContaining({
-      tool: "workspace_user_get", code: "WORKSPACE_TOOL_FAILED", operationId: expect.any(String)
+      tool: "workspace_user_get", code: "WORKSPACE_TOOL_FAILED", reference: expect.any(String), errorType: expect.any(String)
     }));
     const fields = wire.logger.error.mock.calls[0][1];
-    expect(JSON.stringify(reply)).toContain(fields!.operationId);
+    expect(JSON.stringify(reply)).toContain(fields!.reference);
     expect(JSON.stringify(wire.logger.error.mock.calls)).not.toContain(marker);
   });
 });

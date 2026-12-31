@@ -35,7 +35,8 @@ export function resultPageSchema<T extends z.ZodType>(itemSchema: T) {
 
 export function toolCanBeRegistered(policy: ToolPolicy, logger: Logger, name: ToolName): boolean {
   if (!canExposeTool(policy, name)) {
-    logger.info("tool_hidden", {
+    // One line per hidden tool per server instance; HTTP builds an instance per request.
+    logger.debug("tool_hidden", {
       tool: name,
       securityProfile: policy.profile,
       requiredScopes: TOOL_PERMISSIONS[name].requiredScopes
@@ -96,16 +97,38 @@ export function withToolSpan<T>(
     async (span) => {
       try {
         return await operation(span);
-      } catch {
-        const operationId = randomUUID();
+      } catch (error) {
+        const reference = randomUUID();
         const code = "WORKSPACE_TOOL_FAILED";
-        span.setAttribute("workspace.operation.id", operationId);
-        logger.error("tool_failed", { tool: name, code, operationId });
+        const diagnosis = diagnoseFailure(error);
+        span.setAttribute("workspace.error.reference", reference);
+        span.setAttribute("error.type", diagnosis.errorType);
+        logger.error("tool_failed", { tool: name, code, reference, ...diagnosis });
         // The SDK returns thrown messages to callers. Never attach the original cause.
-        throw new Error(`${code}: Request could not be completed. Reference: ${operationId}`);
+        throw new Error(`${code}: Request could not be completed. Reference: ${reference}`);
       }
     }
   );
+}
+
+/**
+ * What an operator needs to triage a failure, and nothing a provider could have put in a message:
+ * the error class, an HTTP status if the provider reported one, and for schema failures the
+ * field paths (schema keys, never values). Messages and stacks are never logged.
+ */
+export function diagnoseFailure(error: unknown): { errorType: string; providerStatus?: number; invalidPaths?: string[] } {
+  if (!(error instanceof Error)) return { errorType: `non-error:${typeof error}` };
+  const errorType = /^[A-Za-z0-9_$]{1,64}$/.test(error.name) ? error.name : "Error";
+  const candidate = error as { status?: unknown; code?: unknown; response?: { status?: unknown }; issues?: unknown };
+  const status = [candidate.status, candidate.response?.status, candidate.code]
+    .find((value): value is number => typeof value === "number" && Number.isInteger(value) && value >= 100 && value <= 599);
+  const invalidPaths = Array.isArray(candidate.issues)
+    ? candidate.issues.slice(0, 5).map((issue) => {
+        const path = (issue as { path?: unknown }).path;
+        return Array.isArray(path) ? path.filter((part) => typeof part !== "symbol").join(".").slice(0, 80) : "";
+      })
+    : undefined;
+  return { errorType, ...(status ? { providerStatus: status } : {}), ...(invalidPaths ? { invalidPaths } : {}) };
 }
 
 function toolAnnotations(name: ToolName): ToolAnnotations {

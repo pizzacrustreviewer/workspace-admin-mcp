@@ -177,7 +177,7 @@ export function createMcpServer(
 ): McpServer {
   const server = new McpServer({
     name: "google-workspace-admin",
-    version: "0.4.0"
+    version: "0.4.1"
   });
 
   if (toolCanBeRegistered(policy, logger, "workspace_users_list")) {

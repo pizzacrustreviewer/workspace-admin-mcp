@@ -8,7 +8,7 @@ import { assertToolAllowed, jsonResponse, toolCanBeRegistered, toolConfig, withT
 const Key = z.string().trim().min(1).max(320).regex(/^[^\r\n]+$/);
 const DiffSchema = z.object({ groupKey: Key, userKey: Key, action: z.enum(["add", "remove"]) });
 
-const ProposeInput = DiffSchema.extend({ reason: z.string().trim().min(1).max(500) });
+const ProposeInput = DiffSchema.extend({ reason: z.string().trim().min(1).max(500).regex(/^\P{Cc}+$/u) });
 const ProposeOutput = z.object({
   decision: z.enum(["proposed", "denied"]),
   reason: z.string().optional(),

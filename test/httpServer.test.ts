@@ -8,7 +8,7 @@ import { createHttpServer, createProtectedHttpHandler } from "../src/httpServer.
 import { createTokenVerifier, loadHttpAuthConfig } from "../src/security/httpAuth.js";
 import { resolveToolPolicy } from "../src/security/toolPolicy.js";
 import { SyntheticWorkspaceAdminClient } from "../src/workspace/syntheticWorkspaceAdminClient.js";
-import { assertSyntheticStdio, loadPolicyConfig } from "../src/config.js";
+import { assertSyntheticStdio, loadLogLevel, loadPolicyConfig } from "../src/config.js";
 
 const config = {
   resourceUrl: "https://mcp.example.test/mcp", issuer: "https://issuer.example.test",
@@ -122,6 +122,20 @@ describe("authenticated HTTP boundary", () => {
     expect(JSON.stringify(clientForPolicy.mock.calls)).not.toContain(accessToken);
   });
 
+  it("records the verified caller on every log line for the request, including the tool call", async () => {
+    const { handler, logger } = setup();
+    const reply = await handler.fetch(req(await token(), message("tools/call", {
+      name: "workspace_user_get", arguments: { userKey: "analyst@example.test" }
+    })));
+    expect(reply.status).toBe(200);
+    const caller = { caller: "operator-1", callerClient: "test-client" };
+    expect(logger.info).toHaveBeenCalledWith("http_request_admitted", expect.objectContaining(caller));
+    expect(logger.info).toHaveBeenCalledWith("tool_called", expect.objectContaining({ tool: "workspace_user_get", ...caller }));
+    const rejected = setup();
+    await rejected.handler.fetch(req(await token({ sub: "intruder" })));
+    expect(rejected.logger.info).not.toHaveBeenCalled();
+  });
+
   it("revalidates every request and does not reuse another caller's scopes", async () => {
     const { handler, clientForPolicy } = setup();
     const first = await handler.fetch(req(await token()));
@@ -227,6 +241,12 @@ describe("safe runtime configuration", () => {
     expect(() => assertSyntheticStdio({ GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY: "sensitive" })).toThrow();
     expect(() => assertSyntheticStdio({ GOOGLE_APPLICATION_CREDENTIALS: "secret.json" })).toThrow();
   });
+  it("honours LOG_LEVEL and refuses an unrecognized value", () => {
+    expect(loadLogLevel({})).toBe("info");
+    expect(loadLogLevel({ LOG_LEVEL: "debug" })).toBe("debug");
+    expect(() => loadLogLevel({ LOG_LEVEL: "verbose" })).toThrow();
+  });
+
   it("fails closed on malformed policy and preserves explicit deny-all", () => {
     expect(() => loadPolicyConfig({ WORKSPACE_MCP_ALLOWED_TOOLS: "workspace_user_get,typo" })).toThrow();
     expect(() => loadPolicyConfig({ WORKSPACE_MCP_GRANTED_SCOPES: "workspace.users.read," })).toThrow();
